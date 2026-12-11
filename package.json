@@ -28,10 +28,10 @@
     "@apollo/client": "^3.3.20",
     "@metamask/onboarding": "^1.0.0",
     "@nuxtjs/moment": "^1.6.0",
-    "@tornado/fixed-merkle-tree": "0.7",
-    "@tornado/snarkjs": "0.1.20",
-    "@tornado/tornado-oracles": "^2.1.0",
-    "@tornado/websnark": "0.0.4",
+    "@tornado/fixed-merkle-tree": "git+https://github.com/tornadosto/fixed-merkle-tree.git#57282e3cec0ac2a303bea72dd2666531d62ff996",
+    "@tornado/snarkjs": "git+https://github.com/tornadosto/snarkjs.git#f56b75107f09d99aa99726b054f4b170f4b8abdd",
+    "@tornado/tornado-oracles": "git+https://github.com/tornadosto/tornado-oracles.git#8172d7d1c00c366c23088d8a3305ccd286c4b54d",
+    "@tornado/websnark": "git+https://github.com/tornadosto/websnark.git#279fbcb2be5ebcf49f3c156fe104570d33344463",
     "@walletconnect/web3-provider": "1.7.8",
     "ajv": "^6.10.2",
     "arraybuffer-loader": "^1.0.8",
@@ -61,7 +61,8 @@
     "vue-clipboard2": "^0.3.1",
     "vue-i18n": "^8.15.4",
     "vuex-persistedstate": "^2.7.0",
-    "web3": "1.5.2"
+    "web3": "1.5.2",
+    "@tornado/tornado-config": "git+https://github.com/tornadosto/tornado-config.git#03a280f4e9c40889adcc077813f27bc9c8276db0"
   },
   "devDependencies": {
     "@nuxtjs/eslint-config": "^1.1.2",
