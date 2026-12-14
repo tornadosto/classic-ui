@@ -719,6 +719,7 @@ const actions = {
 
     relayer = BigInt(rootState.relayer.selectedRelayer.address)
     fee = BigInt(rootState.fees.withdrawalFeeViaRelayer)
+    if (note.currency !== nativeCurrency) refund = BigInt(state.ethToReceive.toString())
     const naiveProof = await calculateSnarkProof()
     if (Number(note.netId) === 1) return naiveProof // Don't need to smart-estimate fee if we use V4 withdrawal
 
@@ -729,10 +730,14 @@ const actions = {
       amount: note.amount,
       currency: note.currency
     })
-    if (note.currency !== nativeCurrency) refund = BigInt(state.ethToReceive.toString())
 
-    await dispatch('fees/calculateWithdrawalFeeViaRelayer', { tx: withdrawalTx }, { root: true })
-    fee = BigInt(rootState.fees.withdrawalFeeViaRelayer)
+    const refinedQuote = await dispatch(
+      'fees/calculateWithdrawalFeeViaRelayer',
+      { tx: withdrawalTx, keepEthToReceive: true, currency: note.currency, amount: Number(note.amount) },
+      { root: true }
+    )
+    if (!refinedQuote) throw new Error('Relayer fee calculation was superseded')
+    fee = BigInt(refinedQuote.fee.toString())
 
     // Recalculate proof with actual fee and refund
     return calculateSnarkProof()

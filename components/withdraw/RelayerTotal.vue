@@ -23,13 +23,9 @@ export default {
   computed: {
     ...mapState('relayer', ['selectedRelayer']),
     relayerName() {
-      const { name, url } = this.selectedRelayer
-
-      if (name === 'custom') {
-        return url.replace(/http(s)?|:|\//g, '')
-      }
-
-      return name
+      const { name, url, version } = this.selectedRelayer
+      const baseName = name === 'custom' ? url.replace(/http(s)?|:|\//g, '') : name
+      return version && baseName ? `${baseName} (v${version})` : baseName
     }
   }
 }

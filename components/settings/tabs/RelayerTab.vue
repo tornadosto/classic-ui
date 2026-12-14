@@ -9,13 +9,13 @@
             </div>
           </div>
           <b-dropdown-item
-            v-for="{ name, tornadoServiceFee } in relayers"
+            v-for="{ name, tornadoServiceFee, version } in relayers"
             v-show="!isLoadingRelayers"
             :key="name"
             :value="name"
             aria-role="listitem"
           >
-            {{ getRelayerName({ name, tornadoServiceFee }) }}
+            {{ getRelayerName({ name, tornadoServiceFee, version }) }}
           </b-dropdown-item>
           <b-dropdown-item value="custom" aria-role="listitem">
             {{ $t('custom') }}
@@ -169,8 +169,8 @@ export default {
   methods: {
     ...mapMutations('relayer', ['SET_SELECTED_RELAYER']),
     ...mapMutations('application', ['SAVE_ETH_TO_RECEIVE']),
-    getRelayerName({ name, tornadoServiceFee }) {
-      return `${name} - ${tornadoServiceFee}%`
+    getRelayerName({ name, tornadoServiceFee, version }) {
+      return `${name} - ${tornadoServiceFee}%${version ? ` (v${version})` : ''}`
     },
     onInputCustomRelayer(url) {
       const trimmedUrl = url.toLowerCase().trim()
@@ -259,6 +259,9 @@ export default {
         })
       }
 
+      this.$store
+        .dispatch('fees/calculateWithdrawalFeeViaRelayer', { keepEthToReceive: true })
+        .catch(() => {})
       this.save()
     }
   }

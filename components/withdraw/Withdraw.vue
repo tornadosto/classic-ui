@@ -131,7 +131,7 @@
           :expanded="isLoading"
           :class="{ 'slide-animation-active': isLoading }"
           :disabled="isWithdrawalButtonDisable"
-          :loading="isLoadingRelayers || isLoading"
+          :loading="isLoadingRelayers || isLoading || (withdrawType === 'relayer' && isCalculatingFee)"
           data-test="button_start_withdraw"
           @click="onWithdraw"
         >
@@ -190,6 +190,7 @@ export default {
   computed: {
     ...mapState('application', ['note', 'withdrawType', 'ethToReceive']),
     ...mapState('relayer', ['isLoadingRelayers']),
+    ...mapState('fees', ['isCalculatingFee']),
     ...mapGetters('txHashKeeper', ['txExplorerUrl']),
     ...mapGetters('application', ['isNotEnoughTokens', 'selectedStatisticCurrency']),
     ...mapGetters('metamask', ['networkConfig', 'netId', 'isLoggedIn']),
@@ -247,7 +248,7 @@ export default {
         this.isLoading ||
         !!this.error.type ||
         this.hasErrorNote ||
-        (this.withdrawType === 'relayer' && !this.selectedRelayer) ||
+        (this.withdrawType === 'relayer' && (!this.selectedRelayer || this.isCalculatingFee)) ||
         !this.isValidAddress
       )
     },
@@ -337,7 +338,9 @@ export default {
               })
             }
             this.$store.dispatch('application/setAndUpdateStatistic', { currency, amount: Number(amount) })
-            this.$store.dispatch('fees/calculateWithdrawalFeeViaRelayer', {})
+            this.$store
+              .dispatch('fees/calculateWithdrawalFeeViaRelayer', { currency, amount: Number(amount) })
+              .catch(() => {})
             this.$store.dispatch('loading/updateProgress', { progress: -1 })
             this.depositsPast = Number(depositsPast) <= 0 ? 0 : depositsPast
             this.depositTxHash = txHash

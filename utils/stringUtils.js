@@ -41,6 +41,26 @@ export const parseSemanticVersion = (version) => {
   return groups
 }
 
+export function isGlamsterdamRelayer(version) {
+  if (typeof version !== 'string') return false
+  try {
+    const { major, minor, patch, prerelease } = parseSemanticVersion(version)
+    if (prerelease || major !== '4') return false
+    return Number(minor) > 1 || (Number(minor) === 1 && Number(patch) >= 7)
+  } catch {
+    return false
+  }
+}
+
+export function parseNotePool(withdrawNote) {
+  if (typeof withdrawNote !== 'string' || !withdrawNote) return null
+  const [prefix, currency, amountStr, netIdStr] = withdrawNote.split('-')
+  const amount = Number(amountStr)
+  const netId = Number(netIdStr)
+  if (prefix !== 'tornado' || !currency || !(amount > 0) || !Number.isInteger(netId)) return null
+  return { currency, amount, netId }
+}
+
 export const isWalletRejection = (err) => {
   return /cance(l)+ed|denied|rejected/im.test(err.message)
 }

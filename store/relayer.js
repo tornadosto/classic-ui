@@ -5,7 +5,13 @@ import namehash from 'eth-ens-namehash'
 
 import { httpConfig } from '@/constants'
 import { schema, relayerRegisterService } from '@/services'
-import { createChainIdState, parseNote, parseSemanticVersion } from '@/utils'
+import {
+  createChainIdState,
+  isGlamsterdamRelayer,
+  parseNote,
+  parseNotePool,
+  parseSemanticVersion
+} from '@/utils'
 
 import ENSABI from '@/abis/ENS.abi.json'
 import networkConfig from '@/networkConfig'
@@ -69,6 +75,7 @@ export const state = () => {
     selectedRelayer: {
       url: '',
       name: '',
+      version: '',
       stakeBalance: 0,
       tornadoServiceFee: 0.05,
       address: null,
@@ -243,13 +250,14 @@ export const actions = {
       const isRelayerUpdated = () => {
         const relayerVersion = response.data.version
 
-        const { major, patch, prerelease } = parseSemanticVersion(relayerVersion)
+        const { major, minor, patch, prerelease } = parseSemanticVersion(relayerVersion)
         // Save backwards compatibility with V4 relayers for Ethereum Mainnet
         const requiredMajor = netId === 1 ? '4' : '5'
         const isUpdatedMajor = major === requiredMajor
 
         if (prerelease) return false
-        return isUpdatedMajor && (Number(patch) >= 5 || netId !== 1) // Patch checking - also backwards compatibility for Mainnet
+        const isUpdatedMainnetV4 = Number(minor) > 1 || (Number(minor) === 1 && Number(patch) >= 5)
+        return isUpdatedMajor && (isUpdatedMainnetV4 || netId !== 1) // Patch checking - also backwards compatibility for Mainnet
       }
 
       if (!isRelayerUpdated()) {
@@ -263,6 +271,7 @@ export const actions = {
         name: ensName,
         relayerAddress,
         netId: response.data.netId,
+        version: response.data.version,
         ethPrices: response.data.ethPrices,
         address: response.data.rewardAccount,
         currentQueue: response.data.currentQueue,
@@ -278,8 +287,8 @@ export const actions = {
 
     return result
   },
-  async pickRandomRelayer({ rootGetters, commit, dispatch, getters }) {
-    const netId = rootGetters['metamask/netId']
+  async pickRandomRelayer({ rootState, rootGetters, commit, dispatch, getters }) {
+    const netId = Number(rootGetters['metamask/netId'])
     const { ensSubdomainKey } = rootGetters['metamask/networkConfig']
 
     commit('SET_IS_LOADING_RELAYERS', true)
@@ -301,7 +310,14 @@ export const actions = {
           return statuses
         }, {})
     ).sort((a, b) => new BN(b.stakeBalance).comparedTo(new BN(a.stakeBalance))) // sort by relayer's stakeBalance
-    // const validRelayerENSnames = statuses.map((relayer) => relayer.name)
+    const upgradedStatuses =
+      netId === 1
+        ? statuses.filter((item) => isGlamsterdamRelayer(item.version) && calculateScore(item).gt(0))
+        : []
+    if (upgradedStatuses.length) {
+      const upgradedRelayers = new Set(upgradedStatuses)
+      statuses = [...upgradedStatuses, ...statuses.filter((item) => !upgradedRelayers.has(item))]
+    }
     commit('SAVE_VALIDATED_RELAYERS', statuses)
     console.log('filtered statuses ', statuses)
 
@@ -312,8 +328,9 @@ export const actions = {
         address,
         ethPrices,
         stakeBalance,
-        tornadoServiceFee
-      } = pickWeightedRandomRelayer(statuses, netId)
+        tornadoServiceFee,
+        version
+      } = pickWeightedRandomRelayer(upgradedStatuses.length ? upgradedStatuses : statuses, netId)
 
       console.log('Selected relayer', name, tornadoServiceFee)
       commit('SET_SELECTED_RELAYER', {
@@ -322,8 +339,17 @@ export const actions = {
         ethPrices,
         url: realUrl,
         stakeBalance,
-        tornadoServiceFee
+        tornadoServiceFee,
+        version: version || ''
       })
+      const notePool = parseNotePool(rootState.application?.withdrawNote)
+      if (notePool && notePool.netId === netId) {
+        dispatch(
+          'fees/calculateWithdrawalFeeViaRelayer',
+          { currency: notePool.currency, amount: notePool.amount },
+          { root: true }
+        ).catch(() => {})
+      }
     } catch {
       console.error('Method pickRandomRelayer has not picked relayer')
       dispatch(
@@ -403,7 +429,7 @@ export const actions = {
     try {
       const relayerData = await dispatch('getRelayerData', { url, name })
 
-      const { error, isValid, realUrl, address, ethPrices, tornadoServiceFee } = await dispatch(
+      const { error, isValid, realUrl, address, ethPrices, tornadoServiceFee, version } = await dispatch(
         'askRelayerStatus',
         relayerData
       )
@@ -417,6 +443,7 @@ export const actions = {
         name,
         url: realUrl || '',
         address: address || '',
+        version: version || '',
         tornadoServiceFee: tornadoServiceFee || 0.0,
         ethPrices: ethPrices || { torn: '1' }
       }
